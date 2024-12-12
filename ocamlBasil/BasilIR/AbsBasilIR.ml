@@ -2,18 +2,21 @@
 
 type bVTYPE = BVTYPE of string
 and bIdent = BIdent of ((int * int) * string)
+and beginList = BeginList of ((int * int) * string)
+and endList = EndList of ((int * int) * string)
+and beginRec = BeginRec of ((int * int) * string)
+and endRec = EndRec of ((int * int) * string)
 and str = Str of string
 and integerHex = IntegerHex of string
+and bitvectorHex = BitvectorHex of string
 and program =
    Prog of declaration list
-[@@deriving iter, map, fold]
 
 and declaration =
    LetDecl of bIdent * mExpr
  | MemDecl of bIdent * typeT
  | VarDecl of bIdent * typeT
  | Procedure of bIdent * params list * params list * procDef
-[@@deriving iter, map, fold]
 
 and mExpr =
    MSym of bIdent
@@ -26,11 +29,10 @@ and boolType =
    BoolT
 
 and mapType =
-   MapT of typeT * typeT
+   MapT of typeT * beginList * typeT * endList
 
 and bVType =
-   ShortBVT of bVTYPE
- | BitvectorType of intLit
+   BVT of bVTYPE
 
 and typeT =
    TypeIntType of intType
@@ -38,63 +40,44 @@ and typeT =
  | TypeMapType of mapType
  | TypeBVType of bVType
 
-and intLit =
+and intVal =
    HexInt of integerHex
  | DecInt of int
 
 and addrAttr =
-   AddrAttrSome of intLit
+   AddrAttrSome of beginRec * intVal * endRec
  | AddrAttrNone
- | AddrAttrEmpty
+ | AddrAttrEmpty of beginRec * endRec
 
 and endian =
    LittleEndian
  | BigEndian
 
 and statement =
-   AssignStmt of assign
- | SLoad of bVLVar * endian * bIdent * bVExpr * intLit
- | SStore of endian * bIdent * expr * bVExpr * intLit
- | DirectCall of bIdent * expr list
- | DirectCallReturnLocal of lVar list * bIdent * expr list
- | DirectCallReturn of lVar list * bIdent * expr list
+   Assign of lVar * expr
+ | SLoad of lVar * endian * bIdent * expr * intVal
+ | SStore of endian * bIdent * expr * expr * intVal
+ | DirectCall of callLVars * bIdent * expr list
  | IndirectCall of expr
  | Assume of expr
  | Assert of expr
-[@@deriving iter, map, fold]
 
-and assign =
-   IntAssign of intLVar * intExpr
- | BVAssign of bVLVar * bVExpr
- | BoolAssign of boolLVar * logExpr
-[@@deriving iter, map, fold]
+and callLVars =
+   NoOutParams
+ | LocalVars of lVar list
+ | ListOutParams of lVar list
 
 and jump =
    GoTo of bIdent list
  | Unreachable
  | Return of expr list
-[@@deriving iter, map, fold]
 
 and lVar =
-   LVarIntLVar of intLVar
- | LVarBVLVar of bVLVar
- | LVarBoolLVar of boolLVar
-
-and bVLVar =
-   LocalBVLVar of bIdent * bVType
- | GlobalBVLVar of bIdent * bVType
-
-and intLVar =
-   LocalIntLVar of bIdent * intType
- | GlobalIntLVar of bIdent * intType
-
-and boolLVar =
-   LocalBoolLVar of bIdent * boolType
- | GlobalBoolLVar of bIdent * boolType
+   LVarDef of bIdent * typeT
+ | GlobalLVar of bIdent * typeT
 
 and block =
-   B of bIdent * addrAttr * statement list * jump
-[@@deriving iter, map, fold]
+   B of bIdent * addrAttr * beginList * statement list * jump * endList
 
 and pEntry =
    EntrySome of block
@@ -105,66 +88,43 @@ and pExit =
  | ENone
 
 and pAddress =
-   AddrSome of intLit
+   AddrSome of intVal
  | AddrNone
 
 and internalBlocks =
-   BSome of block list
+   BSome of beginList * block list * endList
  | BNone
 
 and procDef =
-   PD of str * pAddress * pEntry * pExit * internalBlocks
-[@@deriving iter, map, fold]
+   PD of beginRec * str * pAddress * pEntry * pExit * internalBlocks * endRec
 
 and params =
    Param of bIdent * typeT
-[@@deriving iter, map, fold]
 
 and expr =
-   BitvectorExpr of bVExpr
- | LogicalExpr of logExpr
- | IntegerExpr of intExpr
-[@@deriving iter, map, fold]
+   RVar of bIdent * typeT
+ | BinaryExpr of binOp * expr * expr
+ | UnaryExpr of unOp * expr
+ | ZeroExtend of intVal * expr
+ | SignExtend of intVal * expr
+ | Extract of intVal * intVal * expr
+ | Concat of expr * expr
+ | BVLiteral of intVal * bVType
+ | IntLiteral of intVal
+ | TrueLiteral
+ | FalseLiteral
 
-and bVExpr =
-   BVBinary of bVBinOp * bVExpr * bVExpr
- | BVUnary of bVUnOp * bVExpr
- | ZeroExtend of intLit * bVExpr
- | SignExtend of intLit * bVExpr
- | Extract of intLit * intLit * bVExpr
- | Concat of bVExpr * bVExpr
- | BVLiteral of intLit * bVType
- | RBVVar of bVRVar
-[@@deriving iter, map, fold]
+and binOp =
+   BinOpBVBinOp of bVBinOp
+ | BinOpBVLogicalBinOp of bVLogicalBinOp
+ | BinOpBoolBinOp of boolBinOp
+ | BinOpIntLogicalBinOp of intLogicalBinOp
+ | BinOpIntBinOp of intBinOp
 
-and intExpr =
-   IntLiteral of intLit
- | RIntVar of intRVar
- | IntBinary of intBinOp * intExpr * intExpr
- | IntNeg of intExpr
-[@@deriving iter, map, fold]
-
-and logExpr =
-   BVLogBinary of bVLogicalBinOp * bVExpr * bVExpr
- | RLogVar of boolRVar
- | BoolLit of boolLiteral
- | IntLogBinary of intLogicalBinOp * intExpr * intExpr
- | BoolLogBinOp of boolBinOp * logExpr * logExpr
- | BoolNot of logExpr
-[@@deriving iter, map, fold]
-
-and intRVar =
-   IRV of bIdent * intType
-
-and bVRVar =
-   BVRV of bIdent * bVType
-
-and boolRVar =
-   BRV of bIdent * boolType
-
-and boolLiteral =
-   BoolLiteral_true
- | BoolLiteral_false
+and unOp =
+   UnOpBVUnOp of bVUnOp
+ | UnOp_boolnot
+ | UnOp_intneg
 
 and bVUnOp =
    BVUnOp_bvnot
@@ -179,6 +139,7 @@ and bVBinOp =
  | BVBinOp_bvurem
  | BVBinOp_bvshl
  | BVBinOp_bvlshr
+ | BVBinOp_bvult
  | BVBinOp_bvnand
  | BVBinOp_bvnor
  | BVBinOp_bvxor
@@ -200,7 +161,6 @@ and bVLogicalBinOp =
  | BVLogicalBinOp_bvsge
  | BVLogicalBinOp_bveq
  | BVLogicalBinOp_bvneq
- | BVLogicalBinOp_bvult
 
 and intBinOp =
    IntBinOp_intadd

@@ -16,12 +16,32 @@ and transBIdent (x : bIdent) : result = match x with
     BIdent string -> failure x
 
 
+and transBeginList (x : beginList) : result = match x with
+    BeginList string -> failure x
+
+
+and transEndList (x : endList) : result = match x with
+    EndList string -> failure x
+
+
+and transBeginRec (x : beginRec) : result = match x with
+    BeginRec string -> failure x
+
+
+and transEndRec (x : endRec) : result = match x with
+    EndRec string -> failure x
+
+
 and transStr (x : str) : result = match x with
     Str string -> failure x
 
 
 and transIntegerHex (x : integerHex) : result = match x with
     IntegerHex string -> failure x
+
+
+and transBitvectorHex (x : bitvectorHex) : result = match x with
+    BitvectorHex string -> failure x
 
 
 and transProgram (x : program) : result = match x with
@@ -49,12 +69,11 @@ and transBoolType (x : boolType) : result = match x with
 
 
 and transMapType (x : mapType) : result = match x with
-    MapT (type'0, type') -> failure x
+    MapT (type'0, beginlist, type', endlist) -> failure x
 
 
 and transBVType (x : bVType) : result = match x with
-    ShortBVT bvtype -> failure x
-  | BitvectorType intlit -> failure x
+    BVT bvtype -> failure x
 
 
 and transType (x : typeT) : result = match x with
@@ -64,15 +83,15 @@ and transType (x : typeT) : result = match x with
   | TypeBVType bvtype -> failure x
 
 
-and transIntLit (x : intLit) : result = match x with
+and transIntVal (x : intVal) : result = match x with
     HexInt integerhex -> failure x
   | DecInt integer -> failure x
 
 
 and transAddrAttr (x : addrAttr) : result = match x with
-    AddrAttrSome intlit -> failure x
+    AddrAttrSome (beginrec, intval, endrec) -> failure x
   | AddrAttrNone  -> failure x
-  | AddrAttrEmpty  -> failure x
+  | AddrAttrEmpty (beginrec, endrec) -> failure x
 
 
 and transEndian (x : endian) : result = match x with
@@ -81,21 +100,19 @@ and transEndian (x : endian) : result = match x with
 
 
 and transStatement (x : statement) : result = match x with
-    AssignStmt assign -> failure x
-  | SLoad (bvlvar, endian, bident, bvexpr, intlit) -> failure x
-  | SStore (endian, bident, expr, bvexpr, intlit) -> failure x
-  | DirectCall (bident, exprs) -> failure x
-  | DirectCallReturnLocal (lvars, bident, exprs) -> failure x
-  | DirectCallReturn (lvars, bident, exprs) -> failure x
+    Assign (lvar, expr) -> failure x
+  | SLoad (lvar, endian, bident, expr, intval) -> failure x
+  | SStore (endian, bident, expr0, expr, intval) -> failure x
+  | DirectCall (calllvars, bident, exprs) -> failure x
   | IndirectCall expr -> failure x
   | Assume expr -> failure x
   | Assert expr -> failure x
 
 
-and transAssign (x : assign) : result = match x with
-    IntAssign (intlvar, intexpr) -> failure x
-  | BVAssign (bvlvar, bvexpr) -> failure x
-  | BoolAssign (boollvar, logexpr) -> failure x
+and transCallLVars (x : callLVars) : result = match x with
+    NoOutParams  -> failure x
+  | LocalVars lvars -> failure x
+  | ListOutParams lvars -> failure x
 
 
 and transJump (x : jump) : result = match x with
@@ -105,28 +122,12 @@ and transJump (x : jump) : result = match x with
 
 
 and transLVar (x : lVar) : result = match x with
-    LVarIntLVar intlvar -> failure x
-  | LVarBVLVar bvlvar -> failure x
-  | LVarBoolLVar boollvar -> failure x
-
-
-and transBVLVar (x : bVLVar) : result = match x with
-    LocalBVLVar (bident, bvtype) -> failure x
-  | GlobalBVLVar (bident, bvtype) -> failure x
-
-
-and transIntLVar (x : intLVar) : result = match x with
-    LocalIntLVar (bident, inttype) -> failure x
-  | GlobalIntLVar (bident, inttype) -> failure x
-
-
-and transBoolLVar (x : boolLVar) : result = match x with
-    LocalBoolLVar (bident, booltype) -> failure x
-  | GlobalBoolLVar (bident, booltype) -> failure x
+    LVarDef (bident, type') -> failure x
+  | GlobalLVar (bident, type') -> failure x
 
 
 and transBlock (x : block) : result = match x with
-    B (bident, addrattr, statements, jump) -> failure x
+    B (bident, addrattr, beginlist, statements, jump, endlist) -> failure x
 
 
 and transPEntry (x : pEntry) : result = match x with
@@ -140,17 +141,17 @@ and transPExit (x : pExit) : result = match x with
 
 
 and transPAddress (x : pAddress) : result = match x with
-    AddrSome intlit -> failure x
+    AddrSome intval -> failure x
   | AddrNone  -> failure x
 
 
 and transInternalBlocks (x : internalBlocks) : result = match x with
-    BSome blocks -> failure x
+    BSome (beginlist, blocks, endlist) -> failure x
   | BNone  -> failure x
 
 
 and transProcDef (x : procDef) : result = match x with
-    PD (str, paddress, pentry, pexit, internalblocks) -> failure x
+    PD (beginrec, str, paddress, pentry, pexit, internalblocks, endrec) -> failure x
 
 
 and transParams (x : params) : result = match x with
@@ -158,53 +159,31 @@ and transParams (x : params) : result = match x with
 
 
 and transExpr (x : expr) : result = match x with
-    BitvectorExpr bvexpr -> failure x
-  | LogicalExpr logexpr -> failure x
-  | IntegerExpr intexpr -> failure x
+    RVar (bident, type') -> failure x
+  | BinaryExpr (binop, expr0, expr) -> failure x
+  | UnaryExpr (unop, expr) -> failure x
+  | ZeroExtend (intval, expr) -> failure x
+  | SignExtend (intval, expr) -> failure x
+  | Extract (intval0, intval, expr) -> failure x
+  | Concat (expr0, expr) -> failure x
+  | BVLiteral (intval, bvtype) -> failure x
+  | IntLiteral intval -> failure x
+  | TrueLiteral  -> failure x
+  | FalseLiteral  -> failure x
 
 
-and transBVExpr (x : bVExpr) : result = match x with
-    BVBinary (bvbinop, bvexpr0, bvexpr) -> failure x
-  | BVUnary (bvunop, bvexpr) -> failure x
-  | ZeroExtend (intlit, bvexpr) -> failure x
-  | SignExtend (intlit, bvexpr) -> failure x
-  | Extract (intlit0, intlit, bvexpr) -> failure x
-  | Concat (bvexpr0, bvexpr) -> failure x
-  | BVLiteral (intlit, bvtype) -> failure x
-  | RBVVar bvrvar -> failure x
+and transBinOp (x : binOp) : result = match x with
+    BinOpBVBinOp bvbinop -> failure x
+  | BinOpBVLogicalBinOp bvlogicalbinop -> failure x
+  | BinOpBoolBinOp boolbinop -> failure x
+  | BinOpIntLogicalBinOp intlogicalbinop -> failure x
+  | BinOpIntBinOp intbinop -> failure x
 
 
-and transIntExpr (x : intExpr) : result = match x with
-    IntLiteral intlit -> failure x
-  | RIntVar intrvar -> failure x
-  | IntBinary (intbinop, intexpr0, intexpr) -> failure x
-  | IntNeg intexpr -> failure x
-
-
-and transLogExpr (x : logExpr) : result = match x with
-    BVLogBinary (bvlogicalbinop, bvexpr0, bvexpr) -> failure x
-  | RLogVar boolrvar -> failure x
-  | BoolLit boolliteral -> failure x
-  | IntLogBinary (intlogicalbinop, intexpr0, intexpr) -> failure x
-  | BoolLogBinOp (boolbinop, logexpr0, logexpr) -> failure x
-  | BoolNot logexpr -> failure x
-
-
-and transIntRVar (x : intRVar) : result = match x with
-    IRV (bident, inttype) -> failure x
-
-
-and transBVRVar (x : bVRVar) : result = match x with
-    BVRV (bident, bvtype) -> failure x
-
-
-and transBoolRVar (x : boolRVar) : result = match x with
-    BRV (bident, booltype) -> failure x
-
-
-and transBoolLiteral (x : boolLiteral) : result = match x with
-    BoolLiteral_true  -> failure x
-  | BoolLiteral_false  -> failure x
+and transUnOp (x : unOp) : result = match x with
+    UnOpBVUnOp bvunop -> failure x
+  | UnOp_boolnot  -> failure x
+  | UnOp_intneg  -> failure x
 
 
 and transBVUnOp (x : bVUnOp) : result = match x with
@@ -221,6 +200,7 @@ and transBVBinOp (x : bVBinOp) : result = match x with
   | BVBinOp_bvurem  -> failure x
   | BVBinOp_bvshl  -> failure x
   | BVBinOp_bvlshr  -> failure x
+  | BVBinOp_bvult  -> failure x
   | BVBinOp_bvnand  -> failure x
   | BVBinOp_bvnor  -> failure x
   | BVBinOp_bvxor  -> failure x
@@ -243,7 +223,6 @@ and transBVLogicalBinOp (x : bVLogicalBinOp) : result = match x with
   | BVLogicalBinOp_bvsge  -> failure x
   | BVLogicalBinOp_bveq  -> failure x
   | BVLogicalBinOp_bvneq  -> failure x
-  | BVLogicalBinOp_bvult  -> failure x
 
 
 and transIntBinOp (x : intBinOp) : result = match x with

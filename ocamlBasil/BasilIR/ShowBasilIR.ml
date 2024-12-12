@@ -40,8 +40,13 @@ let showFloat (f:float) : showable = s2s (string_of_float f)
 
 let rec showBVTYPE (AbsBasilIR.BVTYPE i) : showable = s2s "BVTYPE " >> showString i
 let rec showBIdent (AbsBasilIR.BIdent (_,i)) : showable = s2s "BIdent " >> showString i
+let rec showBeginList (AbsBasilIR.BeginList (_,i)) : showable = s2s "BeginList " >> showString i
+let rec showEndList (AbsBasilIR.EndList (_,i)) : showable = s2s "EndList " >> showString i
+let rec showBeginRec (AbsBasilIR.BeginRec (_,i)) : showable = s2s "BeginRec " >> showString i
+let rec showEndRec (AbsBasilIR.EndRec (_,i)) : showable = s2s "EndRec " >> showString i
 let rec showStr (AbsBasilIR.Str i) : showable = s2s "Str " >> showString i
 let rec showIntegerHex (AbsBasilIR.IntegerHex i) : showable = s2s "IntegerHex " >> showString i
+let rec showBitvectorHex (AbsBasilIR.BitvectorHex i) : showable = s2s "BitvectorHex " >> showString i
 
 let rec showProgram (e : AbsBasilIR.program) : showable = match e with
        AbsBasilIR.Prog declarations -> s2s "Prog" >> c2s ' ' >> c2s '(' >> showList showDeclaration declarations >> c2s ')'
@@ -68,12 +73,11 @@ and showBoolType (e : AbsBasilIR.boolType) : showable = match e with
 
 
 and showMapType (e : AbsBasilIR.mapType) : showable = match e with
-       AbsBasilIR.MapT (type'0, type') -> s2s "MapT" >> c2s ' ' >> c2s '(' >> showTypeT type'0  >> s2s ", " >>  showTypeT type' >> c2s ')'
+       AbsBasilIR.MapT (type'0, beginlist, type', endlist) -> s2s "MapT" >> c2s ' ' >> c2s '(' >> showTypeT type'0  >> s2s ", " >>  showBeginList beginlist  >> s2s ", " >>  showTypeT type'  >> s2s ", " >>  showEndList endlist >> c2s ')'
 
 
 and showBVType (e : AbsBasilIR.bVType) : showable = match e with
-       AbsBasilIR.ShortBVT bvtype -> s2s "ShortBVT" >> c2s ' ' >> c2s '(' >> showBVTYPE bvtype >> c2s ')'
-  |    AbsBasilIR.BitvectorType intlit -> s2s "BitvectorType" >> c2s ' ' >> c2s '(' >> showIntLit intlit >> c2s ')'
+       AbsBasilIR.BVT bvtype -> s2s "BVT" >> c2s ' ' >> c2s '(' >> showBVTYPE bvtype >> c2s ')'
 
 
 and showTypeT (e : AbsBasilIR.typeT) : showable = match e with
@@ -83,15 +87,15 @@ and showTypeT (e : AbsBasilIR.typeT) : showable = match e with
   |    AbsBasilIR.TypeBVType bvtype -> s2s "TypeBVType" >> c2s ' ' >> c2s '(' >> showBVType bvtype >> c2s ')'
 
 
-and showIntLit (e : AbsBasilIR.intLit) : showable = match e with
+and showIntVal (e : AbsBasilIR.intVal) : showable = match e with
        AbsBasilIR.HexInt integerhex -> s2s "HexInt" >> c2s ' ' >> c2s '(' >> showIntegerHex integerhex >> c2s ')'
   |    AbsBasilIR.DecInt integer -> s2s "DecInt" >> c2s ' ' >> c2s '(' >> showInt integer >> c2s ')'
 
 
 and showAddrAttr (e : AbsBasilIR.addrAttr) : showable = match e with
-       AbsBasilIR.AddrAttrSome intlit -> s2s "AddrAttrSome" >> c2s ' ' >> c2s '(' >> showIntLit intlit >> c2s ')'
+       AbsBasilIR.AddrAttrSome (beginrec, intval, endrec) -> s2s "AddrAttrSome" >> c2s ' ' >> c2s '(' >> showBeginRec beginrec  >> s2s ", " >>  showIntVal intval  >> s2s ", " >>  showEndRec endrec >> c2s ')'
   |    AbsBasilIR.AddrAttrNone  -> s2s "AddrAttrNone"
-  |    AbsBasilIR.AddrAttrEmpty  -> s2s "AddrAttrEmpty"
+  |    AbsBasilIR.AddrAttrEmpty (beginrec, endrec) -> s2s "AddrAttrEmpty" >> c2s ' ' >> c2s '(' >> showBeginRec beginrec  >> s2s ", " >>  showEndRec endrec >> c2s ')'
 
 
 and showEndian (e : AbsBasilIR.endian) : showable = match e with
@@ -100,21 +104,19 @@ and showEndian (e : AbsBasilIR.endian) : showable = match e with
 
 
 and showStatement (e : AbsBasilIR.statement) : showable = match e with
-       AbsBasilIR.AssignStmt assign -> s2s "AssignStmt" >> c2s ' ' >> c2s '(' >> showAssign assign >> c2s ')'
-  |    AbsBasilIR.SLoad (bvlvar, endian, bident, bvexpr, intlit) -> s2s "SLoad" >> c2s ' ' >> c2s '(' >> showBVLVar bvlvar  >> s2s ", " >>  showEndian endian  >> s2s ", " >>  showBIdent bident  >> s2s ", " >>  showBVExpr bvexpr  >> s2s ", " >>  showIntLit intlit >> c2s ')'
-  |    AbsBasilIR.SStore (endian, bident, expr, bvexpr, intlit) -> s2s "SStore" >> c2s ' ' >> c2s '(' >> showEndian endian  >> s2s ", " >>  showBIdent bident  >> s2s ", " >>  showExpr expr  >> s2s ", " >>  showBVExpr bvexpr  >> s2s ", " >>  showIntLit intlit >> c2s ')'
-  |    AbsBasilIR.DirectCall (bident, exprs) -> s2s "DirectCall" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showList showExpr exprs >> c2s ')'
-  |    AbsBasilIR.DirectCallReturnLocal (lvars, bident, exprs) -> s2s "DirectCallReturnLocal" >> c2s ' ' >> c2s '(' >> showList showLVar lvars  >> s2s ", " >>  showBIdent bident  >> s2s ", " >>  showList showExpr exprs >> c2s ')'
-  |    AbsBasilIR.DirectCallReturn (lvars, bident, exprs) -> s2s "DirectCallReturn" >> c2s ' ' >> c2s '(' >> showList showLVar lvars  >> s2s ", " >>  showBIdent bident  >> s2s ", " >>  showList showExpr exprs >> c2s ')'
+       AbsBasilIR.Assign (lvar, expr) -> s2s "Assign" >> c2s ' ' >> c2s '(' >> showLVar lvar  >> s2s ", " >>  showExpr expr >> c2s ')'
+  |    AbsBasilIR.SLoad (lvar, endian, bident, expr, intval) -> s2s "SLoad" >> c2s ' ' >> c2s '(' >> showLVar lvar  >> s2s ", " >>  showEndian endian  >> s2s ", " >>  showBIdent bident  >> s2s ", " >>  showExpr expr  >> s2s ", " >>  showIntVal intval >> c2s ')'
+  |    AbsBasilIR.SStore (endian, bident, expr0, expr, intval) -> s2s "SStore" >> c2s ' ' >> c2s '(' >> showEndian endian  >> s2s ", " >>  showBIdent bident  >> s2s ", " >>  showExpr expr0  >> s2s ", " >>  showExpr expr  >> s2s ", " >>  showIntVal intval >> c2s ')'
+  |    AbsBasilIR.DirectCall (calllvars, bident, exprs) -> s2s "DirectCall" >> c2s ' ' >> c2s '(' >> showCallLVars calllvars  >> s2s ", " >>  showBIdent bident  >> s2s ", " >>  showList showExpr exprs >> c2s ')'
   |    AbsBasilIR.IndirectCall expr -> s2s "IndirectCall" >> c2s ' ' >> c2s '(' >> showExpr expr >> c2s ')'
   |    AbsBasilIR.Assume expr -> s2s "Assume" >> c2s ' ' >> c2s '(' >> showExpr expr >> c2s ')'
   |    AbsBasilIR.Assert expr -> s2s "Assert" >> c2s ' ' >> c2s '(' >> showExpr expr >> c2s ')'
 
 
-and showAssign (e : AbsBasilIR.assign) : showable = match e with
-       AbsBasilIR.IntAssign (intlvar, intexpr) -> s2s "IntAssign" >> c2s ' ' >> c2s '(' >> showIntLVar intlvar  >> s2s ", " >>  showIntExpr intexpr >> c2s ')'
-  |    AbsBasilIR.BVAssign (bvlvar, bvexpr) -> s2s "BVAssign" >> c2s ' ' >> c2s '(' >> showBVLVar bvlvar  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.BoolAssign (boollvar, logexpr) -> s2s "BoolAssign" >> c2s ' ' >> c2s '(' >> showBoolLVar boollvar  >> s2s ", " >>  showLogExpr logexpr >> c2s ')'
+and showCallLVars (e : AbsBasilIR.callLVars) : showable = match e with
+       AbsBasilIR.NoOutParams  -> s2s "NoOutParams"
+  |    AbsBasilIR.LocalVars lvars -> s2s "LocalVars" >> c2s ' ' >> c2s '(' >> showList showLVar lvars >> c2s ')'
+  |    AbsBasilIR.ListOutParams lvars -> s2s "ListOutParams" >> c2s ' ' >> c2s '(' >> showList showLVar lvars >> c2s ')'
 
 
 and showJump (e : AbsBasilIR.jump) : showable = match e with
@@ -124,28 +126,12 @@ and showJump (e : AbsBasilIR.jump) : showable = match e with
 
 
 and showLVar (e : AbsBasilIR.lVar) : showable = match e with
-       AbsBasilIR.LVarIntLVar intlvar -> s2s "LVarIntLVar" >> c2s ' ' >> c2s '(' >> showIntLVar intlvar >> c2s ')'
-  |    AbsBasilIR.LVarBVLVar bvlvar -> s2s "LVarBVLVar" >> c2s ' ' >> c2s '(' >> showBVLVar bvlvar >> c2s ')'
-  |    AbsBasilIR.LVarBoolLVar boollvar -> s2s "LVarBoolLVar" >> c2s ' ' >> c2s '(' >> showBoolLVar boollvar >> c2s ')'
-
-
-and showBVLVar (e : AbsBasilIR.bVLVar) : showable = match e with
-       AbsBasilIR.LocalBVLVar (bident, bvtype) -> s2s "LocalBVLVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showBVType bvtype >> c2s ')'
-  |    AbsBasilIR.GlobalBVLVar (bident, bvtype) -> s2s "GlobalBVLVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showBVType bvtype >> c2s ')'
-
-
-and showIntLVar (e : AbsBasilIR.intLVar) : showable = match e with
-       AbsBasilIR.LocalIntLVar (bident, inttype) -> s2s "LocalIntLVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showIntType inttype >> c2s ')'
-  |    AbsBasilIR.GlobalIntLVar (bident, inttype) -> s2s "GlobalIntLVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showIntType inttype >> c2s ')'
-
-
-and showBoolLVar (e : AbsBasilIR.boolLVar) : showable = match e with
-       AbsBasilIR.LocalBoolLVar (bident, booltype) -> s2s "LocalBoolLVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showBoolType booltype >> c2s ')'
-  |    AbsBasilIR.GlobalBoolLVar (bident, booltype) -> s2s "GlobalBoolLVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showBoolType booltype >> c2s ')'
+       AbsBasilIR.LVarDef (bident, type') -> s2s "LVarDef" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showTypeT type' >> c2s ')'
+  |    AbsBasilIR.GlobalLVar (bident, type') -> s2s "GlobalLVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showTypeT type' >> c2s ')'
 
 
 and showBlock (e : AbsBasilIR.block) : showable = match e with
-       AbsBasilIR.B (bident, addrattr, statements, jump) -> s2s "B" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showAddrAttr addrattr  >> s2s ", " >>  showList showStatement statements  >> s2s ", " >>  showJump jump >> c2s ')'
+       AbsBasilIR.B (bident, addrattr, beginlist, statements, jump, endlist) -> s2s "B" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showAddrAttr addrattr  >> s2s ", " >>  showBeginList beginlist  >> s2s ", " >>  showList showStatement statements  >> s2s ", " >>  showJump jump  >> s2s ", " >>  showEndList endlist >> c2s ')'
 
 
 and showPEntry (e : AbsBasilIR.pEntry) : showable = match e with
@@ -159,17 +145,17 @@ and showPExit (e : AbsBasilIR.pExit) : showable = match e with
 
 
 and showPAddress (e : AbsBasilIR.pAddress) : showable = match e with
-       AbsBasilIR.AddrSome intlit -> s2s "AddrSome" >> c2s ' ' >> c2s '(' >> showIntLit intlit >> c2s ')'
+       AbsBasilIR.AddrSome intval -> s2s "AddrSome" >> c2s ' ' >> c2s '(' >> showIntVal intval >> c2s ')'
   |    AbsBasilIR.AddrNone  -> s2s "AddrNone"
 
 
 and showInternalBlocks (e : AbsBasilIR.internalBlocks) : showable = match e with
-       AbsBasilIR.BSome blocks -> s2s "BSome" >> c2s ' ' >> c2s '(' >> showList showBlock blocks >> c2s ')'
+       AbsBasilIR.BSome (beginlist, blocks, endlist) -> s2s "BSome" >> c2s ' ' >> c2s '(' >> showBeginList beginlist  >> s2s ", " >>  showList showBlock blocks  >> s2s ", " >>  showEndList endlist >> c2s ')'
   |    AbsBasilIR.BNone  -> s2s "BNone"
 
 
 and showProcDef (e : AbsBasilIR.procDef) : showable = match e with
-       AbsBasilIR.PD (str, paddress, pentry, pexit, internalblocks) -> s2s "PD" >> c2s ' ' >> c2s '(' >> showStr str  >> s2s ", " >>  showPAddress paddress  >> s2s ", " >>  showPEntry pentry  >> s2s ", " >>  showPExit pexit  >> s2s ", " >>  showInternalBlocks internalblocks >> c2s ')'
+       AbsBasilIR.PD (beginrec, str, paddress, pentry, pexit, internalblocks, endrec) -> s2s "PD" >> c2s ' ' >> c2s '(' >> showBeginRec beginrec  >> s2s ", " >>  showStr str  >> s2s ", " >>  showPAddress paddress  >> s2s ", " >>  showPEntry pentry  >> s2s ", " >>  showPExit pexit  >> s2s ", " >>  showInternalBlocks internalblocks  >> s2s ", " >>  showEndRec endrec >> c2s ')'
 
 
 and showParams (e : AbsBasilIR.params) : showable = match e with
@@ -177,53 +163,31 @@ and showParams (e : AbsBasilIR.params) : showable = match e with
 
 
 and showExpr (e : AbsBasilIR.expr) : showable = match e with
-       AbsBasilIR.BitvectorExpr bvexpr -> s2s "BitvectorExpr" >> c2s ' ' >> c2s '(' >> showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.LogicalExpr logexpr -> s2s "LogicalExpr" >> c2s ' ' >> c2s '(' >> showLogExpr logexpr >> c2s ')'
-  |    AbsBasilIR.IntegerExpr intexpr -> s2s "IntegerExpr" >> c2s ' ' >> c2s '(' >> showIntExpr intexpr >> c2s ')'
+       AbsBasilIR.RVar (bident, type') -> s2s "RVar" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showTypeT type' >> c2s ')'
+  |    AbsBasilIR.BinaryExpr (binop, expr0, expr) -> s2s "BinaryExpr" >> c2s ' ' >> c2s '(' >> showBinOp binop  >> s2s ", " >>  showExpr expr0  >> s2s ", " >>  showExpr expr >> c2s ')'
+  |    AbsBasilIR.UnaryExpr (unop, expr) -> s2s "UnaryExpr" >> c2s ' ' >> c2s '(' >> showUnOp unop  >> s2s ", " >>  showExpr expr >> c2s ')'
+  |    AbsBasilIR.ZeroExtend (intval, expr) -> s2s "ZeroExtend" >> c2s ' ' >> c2s '(' >> showIntVal intval  >> s2s ", " >>  showExpr expr >> c2s ')'
+  |    AbsBasilIR.SignExtend (intval, expr) -> s2s "SignExtend" >> c2s ' ' >> c2s '(' >> showIntVal intval  >> s2s ", " >>  showExpr expr >> c2s ')'
+  |    AbsBasilIR.Extract (intval0, intval, expr) -> s2s "Extract" >> c2s ' ' >> c2s '(' >> showIntVal intval0  >> s2s ", " >>  showIntVal intval  >> s2s ", " >>  showExpr expr >> c2s ')'
+  |    AbsBasilIR.Concat (expr0, expr) -> s2s "Concat" >> c2s ' ' >> c2s '(' >> showExpr expr0  >> s2s ", " >>  showExpr expr >> c2s ')'
+  |    AbsBasilIR.BVLiteral (intval, bvtype) -> s2s "BVLiteral" >> c2s ' ' >> c2s '(' >> showIntVal intval  >> s2s ", " >>  showBVType bvtype >> c2s ')'
+  |    AbsBasilIR.IntLiteral intval -> s2s "IntLiteral" >> c2s ' ' >> c2s '(' >> showIntVal intval >> c2s ')'
+  |    AbsBasilIR.TrueLiteral  -> s2s "TrueLiteral"
+  |    AbsBasilIR.FalseLiteral  -> s2s "FalseLiteral"
 
 
-and showBVExpr (e : AbsBasilIR.bVExpr) : showable = match e with
-       AbsBasilIR.BVBinary (bvbinop, bvexpr0, bvexpr) -> s2s "BVBinary" >> c2s ' ' >> c2s '(' >> showBVBinOp bvbinop  >> s2s ", " >>  showBVExpr bvexpr0  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.BVUnary (bvunop, bvexpr) -> s2s "BVUnary" >> c2s ' ' >> c2s '(' >> showBVUnOp bvunop  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.ZeroExtend (intlit, bvexpr) -> s2s "ZeroExtend" >> c2s ' ' >> c2s '(' >> showIntLit intlit  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.SignExtend (intlit, bvexpr) -> s2s "SignExtend" >> c2s ' ' >> c2s '(' >> showIntLit intlit  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.Extract (intlit0, intlit, bvexpr) -> s2s "Extract" >> c2s ' ' >> c2s '(' >> showIntLit intlit0  >> s2s ", " >>  showIntLit intlit  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.Concat (bvexpr0, bvexpr) -> s2s "Concat" >> c2s ' ' >> c2s '(' >> showBVExpr bvexpr0  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.BVLiteral (intlit, bvtype) -> s2s "BVLiteral" >> c2s ' ' >> c2s '(' >> showIntLit intlit  >> s2s ", " >>  showBVType bvtype >> c2s ')'
-  |    AbsBasilIR.RBVVar bvrvar -> s2s "RBVVar" >> c2s ' ' >> c2s '(' >> showBVRVar bvrvar >> c2s ')'
+and showBinOp (e : AbsBasilIR.binOp) : showable = match e with
+       AbsBasilIR.BinOpBVBinOp bvbinop -> s2s "BinOpBVBinOp" >> c2s ' ' >> c2s '(' >> showBVBinOp bvbinop >> c2s ')'
+  |    AbsBasilIR.BinOpBVLogicalBinOp bvlogicalbinop -> s2s "BinOpBVLogicalBinOp" >> c2s ' ' >> c2s '(' >> showBVLogicalBinOp bvlogicalbinop >> c2s ')'
+  |    AbsBasilIR.BinOpBoolBinOp boolbinop -> s2s "BinOpBoolBinOp" >> c2s ' ' >> c2s '(' >> showBoolBinOp boolbinop >> c2s ')'
+  |    AbsBasilIR.BinOpIntLogicalBinOp intlogicalbinop -> s2s "BinOpIntLogicalBinOp" >> c2s ' ' >> c2s '(' >> showIntLogicalBinOp intlogicalbinop >> c2s ')'
+  |    AbsBasilIR.BinOpIntBinOp intbinop -> s2s "BinOpIntBinOp" >> c2s ' ' >> c2s '(' >> showIntBinOp intbinop >> c2s ')'
 
 
-and showIntExpr (e : AbsBasilIR.intExpr) : showable = match e with
-       AbsBasilIR.IntLiteral intlit -> s2s "IntLiteral" >> c2s ' ' >> c2s '(' >> showIntLit intlit >> c2s ')'
-  |    AbsBasilIR.RIntVar intrvar -> s2s "RIntVar" >> c2s ' ' >> c2s '(' >> showIntRVar intrvar >> c2s ')'
-  |    AbsBasilIR.IntBinary (intbinop, intexpr0, intexpr) -> s2s "IntBinary" >> c2s ' ' >> c2s '(' >> showIntBinOp intbinop  >> s2s ", " >>  showIntExpr intexpr0  >> s2s ", " >>  showIntExpr intexpr >> c2s ')'
-  |    AbsBasilIR.IntNeg intexpr -> s2s "IntNeg" >> c2s ' ' >> c2s '(' >> showIntExpr intexpr >> c2s ')'
-
-
-and showLogExpr (e : AbsBasilIR.logExpr) : showable = match e with
-       AbsBasilIR.BVLogBinary (bvlogicalbinop, bvexpr0, bvexpr) -> s2s "BVLogBinary" >> c2s ' ' >> c2s '(' >> showBVLogicalBinOp bvlogicalbinop  >> s2s ", " >>  showBVExpr bvexpr0  >> s2s ", " >>  showBVExpr bvexpr >> c2s ')'
-  |    AbsBasilIR.RLogVar boolrvar -> s2s "RLogVar" >> c2s ' ' >> c2s '(' >> showBoolRVar boolrvar >> c2s ')'
-  |    AbsBasilIR.BoolLit boolliteral -> s2s "BoolLit" >> c2s ' ' >> c2s '(' >> showBoolLiteral boolliteral >> c2s ')'
-  |    AbsBasilIR.IntLogBinary (intlogicalbinop, intexpr0, intexpr) -> s2s "IntLogBinary" >> c2s ' ' >> c2s '(' >> showIntLogicalBinOp intlogicalbinop  >> s2s ", " >>  showIntExpr intexpr0  >> s2s ", " >>  showIntExpr intexpr >> c2s ')'
-  |    AbsBasilIR.BoolLogBinOp (boolbinop, logexpr0, logexpr) -> s2s "BoolLogBinOp" >> c2s ' ' >> c2s '(' >> showBoolBinOp boolbinop  >> s2s ", " >>  showLogExpr logexpr0  >> s2s ", " >>  showLogExpr logexpr >> c2s ')'
-  |    AbsBasilIR.BoolNot logexpr -> s2s "BoolNot" >> c2s ' ' >> c2s '(' >> showLogExpr logexpr >> c2s ')'
-
-
-and showIntRVar (e : AbsBasilIR.intRVar) : showable = match e with
-       AbsBasilIR.IRV (bident, inttype) -> s2s "IRV" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showIntType inttype >> c2s ')'
-
-
-and showBVRVar (e : AbsBasilIR.bVRVar) : showable = match e with
-       AbsBasilIR.BVRV (bident, bvtype) -> s2s "BVRV" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showBVType bvtype >> c2s ')'
-
-
-and showBoolRVar (e : AbsBasilIR.boolRVar) : showable = match e with
-       AbsBasilIR.BRV (bident, booltype) -> s2s "BRV" >> c2s ' ' >> c2s '(' >> showBIdent bident  >> s2s ", " >>  showBoolType booltype >> c2s ')'
-
-
-and showBoolLiteral (e : AbsBasilIR.boolLiteral) : showable = match e with
-       AbsBasilIR.BoolLiteral_true  -> s2s "BoolLiteral_true"
-  |    AbsBasilIR.BoolLiteral_false  -> s2s "BoolLiteral_false"
+and showUnOp (e : AbsBasilIR.unOp) : showable = match e with
+       AbsBasilIR.UnOpBVUnOp bvunop -> s2s "UnOpBVUnOp" >> c2s ' ' >> c2s '(' >> showBVUnOp bvunop >> c2s ')'
+  |    AbsBasilIR.UnOp_boolnot  -> s2s "UnOp_boolnot"
+  |    AbsBasilIR.UnOp_intneg  -> s2s "UnOp_intneg"
 
 
 and showBVUnOp (e : AbsBasilIR.bVUnOp) : showable = match e with
@@ -240,6 +204,7 @@ and showBVBinOp (e : AbsBasilIR.bVBinOp) : showable = match e with
   |    AbsBasilIR.BVBinOp_bvurem  -> s2s "BVBinOp_bvurem"
   |    AbsBasilIR.BVBinOp_bvshl  -> s2s "BVBinOp_bvshl"
   |    AbsBasilIR.BVBinOp_bvlshr  -> s2s "BVBinOp_bvlshr"
+  |    AbsBasilIR.BVBinOp_bvult  -> s2s "BVBinOp_bvult"
   |    AbsBasilIR.BVBinOp_bvnand  -> s2s "BVBinOp_bvnand"
   |    AbsBasilIR.BVBinOp_bvnor  -> s2s "BVBinOp_bvnor"
   |    AbsBasilIR.BVBinOp_bvxor  -> s2s "BVBinOp_bvxor"
@@ -262,7 +227,6 @@ and showBVLogicalBinOp (e : AbsBasilIR.bVLogicalBinOp) : showable = match e with
   |    AbsBasilIR.BVLogicalBinOp_bvsge  -> s2s "BVLogicalBinOp_bvsge"
   |    AbsBasilIR.BVLogicalBinOp_bveq  -> s2s "BVLogicalBinOp_bveq"
   |    AbsBasilIR.BVLogicalBinOp_bvneq  -> s2s "BVLogicalBinOp_bvneq"
-  |    AbsBasilIR.BVLogicalBinOp_bvult  -> s2s "BVLogicalBinOp_bvult"
 
 
 and showIntBinOp (e : AbsBasilIR.intBinOp) : showable = match e with

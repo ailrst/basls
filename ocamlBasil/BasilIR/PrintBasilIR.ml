@@ -90,10 +90,25 @@ let rec prtBIdentListBNFC i es : doc = match (i, es) with
   | (_,[x]) -> (concatD [prtBIdent 0 x])
   | (_,x::xs) -> (concatD [prtBIdent 0 x ; render "," ; prtBIdentListBNFC 0 xs])
 
+let prtBeginList _ (AbsBasilIR.BeginList (_,i)) : doc = render i
+
+
+let prtEndList _ (AbsBasilIR.EndList (_,i)) : doc = render i
+
+
+let prtBeginRec _ (AbsBasilIR.BeginRec (_,i)) : doc = render i
+
+
+let prtEndRec _ (AbsBasilIR.EndRec (_,i)) : doc = render i
+
+
 let prtStr _ (AbsBasilIR.Str i) : doc = render i
 
 
 let prtIntegerHex _ (AbsBasilIR.IntegerHex i) : doc = render i
+
+
+let prtBitvectorHex _ (AbsBasilIR.BitvectorHex i) : doc = render i
 
 
 
@@ -125,12 +140,11 @@ and prtBoolType (i:int) (e : AbsBasilIR.boolType) : doc = match e with
 
 
 and prtMapType (i:int) (e : AbsBasilIR.mapType) : doc = match e with
-       AbsBasilIR.MapT (type_1, type_2) -> prPrec i 0 (concatD [render "map" ; prtTypeT 0 type_1 ; render "[" ; prtTypeT 0 type_2 ; render "]"])
+       AbsBasilIR.MapT (type_1, beginlist, type_2, endlist) -> prPrec i 0 (concatD [render "map" ; prtTypeT 0 type_1 ; prtBeginList 0 beginlist ; prtTypeT 0 type_2 ; prtEndList 0 endlist])
 
 
 and prtBVType (i:int) (e : AbsBasilIR.bVType) : doc = match e with
-       AbsBasilIR.ShortBVT bvtype -> prPrec i 0 (concatD [prtBVTYPE 0 bvtype])
-  |    AbsBasilIR.BitvectorType intlit -> prPrec i 0 (concatD [render "bv" ; prtIntLit 0 intlit])
+       AbsBasilIR.BVT bvtype -> prPrec i 0 (concatD [prtBVTYPE 0 bvtype])
 
 
 and prtTypeT (i:int) (e : AbsBasilIR.typeT) : doc = match e with
@@ -140,15 +154,15 @@ and prtTypeT (i:int) (e : AbsBasilIR.typeT) : doc = match e with
   |    AbsBasilIR.TypeBVType bvtype -> prPrec i 0 (concatD [prtBVType 0 bvtype])
 
 
-and prtIntLit (i:int) (e : AbsBasilIR.intLit) : doc = match e with
+and prtIntVal (i:int) (e : AbsBasilIR.intVal) : doc = match e with
        AbsBasilIR.HexInt integerhex -> prPrec i 0 (concatD [prtIntegerHex 0 integerhex])
   |    AbsBasilIR.DecInt integer -> prPrec i 0 (concatD [prtInt 0 integer])
 
 
 and prtAddrAttr (i:int) (e : AbsBasilIR.addrAttr) : doc = match e with
-       AbsBasilIR.AddrAttrSome intlit -> prPrec i 0 (concatD [render "{" ; render "address" ; render "=" ; prtIntLit 0 intlit ; render "}"])
+       AbsBasilIR.AddrAttrSome (beginrec, intval, endrec) -> prPrec i 0 (concatD [prtBeginRec 0 beginrec ; render "address" ; render "=" ; prtIntVal 0 intval ; prtEndRec 0 endrec])
   |    AbsBasilIR.AddrAttrNone  -> prPrec i 0 (concatD [])
-  |    AbsBasilIR.AddrAttrEmpty  -> prPrec i 0 (concatD [render "{" ; render "}"])
+  |    AbsBasilIR.AddrAttrEmpty (beginrec, endrec) -> prPrec i 0 (concatD [prtBeginRec 0 beginrec ; prtEndRec 0 endrec])
 
 
 and prtEndian (i:int) (e : AbsBasilIR.endian) : doc = match e with
@@ -157,12 +171,10 @@ and prtEndian (i:int) (e : AbsBasilIR.endian) : doc = match e with
 
 
 and prtStatement (i:int) (e : AbsBasilIR.statement) : doc = match e with
-       AbsBasilIR.AssignStmt assign -> prPrec i 0 (concatD [prtAssign 0 assign])
-  |    AbsBasilIR.SLoad (bvlvar, endian, bident, bvexpr, intlit) -> prPrec i 0 (concatD [prtBVLVar 0 bvlvar ; render ":=" ; render "load" ; prtEndian 0 endian ; prtBIdent 0 bident ; prtBVExpr 0 bvexpr ; prtIntLit 0 intlit])
-  |    AbsBasilIR.SStore (endian, bident, expr, bvexpr, intlit) -> prPrec i 0 (concatD [render "store" ; prtEndian 0 endian ; prtBIdent 0 bident ; prtExpr 0 expr ; prtBVExpr 0 bvexpr ; prtIntLit 0 intlit])
-  |    AbsBasilIR.DirectCall (bident, exprs) -> prPrec i 0 (concatD [render "call" ; prtBIdent 0 bident ; render "(" ; prtExprListBNFC 0 exprs ; render ")"])
-  |    AbsBasilIR.DirectCallReturnLocal (lvars, bident, exprs) -> prPrec i 0 (concatD [render "var" ; render "(" ; prtLVarListBNFC 0 lvars ; render ")" ; render ":=" ; render "call" ; prtBIdent 0 bident ; render "(" ; prtExprListBNFC 0 exprs ; render ")"])
-  |    AbsBasilIR.DirectCallReturn (lvars, bident, exprs) -> prPrec i 0 (concatD [render "(" ; prtLVarListBNFC 0 lvars ; render ")" ; render ":=" ; render "call" ; prtBIdent 0 bident ; render "(" ; prtExprListBNFC 0 exprs ; render ")"])
+       AbsBasilIR.Assign (lvar, expr) -> prPrec i 0 (concatD [prtLVar 0 lvar ; render ":=" ; prtExpr 0 expr])
+  |    AbsBasilIR.SLoad (lvar, endian, bident, expr, intval) -> prPrec i 0 (concatD [prtLVar 0 lvar ; render ":=" ; render "load" ; prtEndian 0 endian ; prtBIdent 0 bident ; prtExpr 0 expr ; prtIntVal 0 intval])
+  |    AbsBasilIR.SStore (endian, bident, expr1, expr2, intval) -> prPrec i 0 (concatD [render "store" ; prtEndian 0 endian ; prtBIdent 0 bident ; prtExpr 0 expr1 ; prtExpr 0 expr2 ; prtIntVal 0 intval])
+  |    AbsBasilIR.DirectCall (calllvars, bident, exprs) -> prPrec i 0 (concatD [prtCallLVars 0 calllvars ; render "call" ; prtBIdent 0 bident ; render "(" ; prtExprListBNFC 0 exprs ; render ")"])
   |    AbsBasilIR.IndirectCall expr -> prPrec i 0 (concatD [render "indirect" ; render "call" ; prtExpr 0 expr])
   |    AbsBasilIR.Assume expr -> prPrec i 0 (concatD [render "assume" ; prtExpr 0 expr])
   |    AbsBasilIR.Assert expr -> prPrec i 0 (concatD [render "assert" ; prtExpr 0 expr])
@@ -170,10 +182,10 @@ and prtStatement (i:int) (e : AbsBasilIR.statement) : doc = match e with
 and prtStatementListBNFC i es : doc = match (i, es) with
     (_,[]) -> (concatD [])
   | (_,x::xs) -> (concatD [prtStatement 0 x ; render ";" ; prtStatementListBNFC 0 xs])
-and prtAssign (i:int) (e : AbsBasilIR.assign) : doc = match e with
-       AbsBasilIR.IntAssign (intlvar, intexpr) -> prPrec i 0 (concatD [prtIntLVar 0 intlvar ; render ":=" ; prtIntExpr 0 intexpr])
-  |    AbsBasilIR.BVAssign (bvlvar, bvexpr) -> prPrec i 0 (concatD [prtBVLVar 0 bvlvar ; render ":=" ; prtBVExpr 0 bvexpr])
-  |    AbsBasilIR.BoolAssign (boollvar, logexpr) -> prPrec i 0 (concatD [prtBoolLVar 0 boollvar ; render ":=" ; prtLogExpr 0 logexpr])
+and prtCallLVars (i:int) (e : AbsBasilIR.callLVars) : doc = match e with
+       AbsBasilIR.NoOutParams  -> prPrec i 0 (concatD [])
+  |    AbsBasilIR.LocalVars lvars -> prPrec i 0 (concatD [render "var" ; render "(" ; prtLVarListBNFC 0 lvars ; render ")" ; render ":="])
+  |    AbsBasilIR.ListOutParams lvars -> prPrec i 0 (concatD [render "(" ; prtLVarListBNFC 0 lvars ; render ")" ; render ":="])
 
 
 and prtJump (i:int) (e : AbsBasilIR.jump) : doc = match e with
@@ -183,31 +195,15 @@ and prtJump (i:int) (e : AbsBasilIR.jump) : doc = match e with
 
 
 and prtLVar (i:int) (e : AbsBasilIR.lVar) : doc = match e with
-       AbsBasilIR.LVarIntLVar intlvar -> prPrec i 0 (concatD [prtIntLVar 0 intlvar])
-  |    AbsBasilIR.LVarBVLVar bvlvar -> prPrec i 0 (concatD [prtBVLVar 0 bvlvar])
-  |    AbsBasilIR.LVarBoolLVar boollvar -> prPrec i 0 (concatD [prtBoolLVar 0 boollvar])
+       AbsBasilIR.LVarDef (bident, type_) -> prPrec i 0 (concatD [render "var" ; prtBIdent 0 bident ; render ":" ; prtTypeT 0 type_])
+  |    AbsBasilIR.GlobalLVar (bident, type_) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtTypeT 0 type_])
 
 and prtLVarListBNFC i es : doc = match (i, es) with
     (_,[]) -> (concatD [])
   | (_,[x]) -> (concatD [prtLVar 0 x])
   | (_,x::xs) -> (concatD [prtLVar 0 x ; render "," ; prtLVarListBNFC 0 xs])
-and prtBVLVar (i:int) (e : AbsBasilIR.bVLVar) : doc = match e with
-       AbsBasilIR.LocalBVLVar (bident, bvtype) -> prPrec i 0 (concatD [render "var" ; prtBIdent 0 bident ; render ":" ; prtBVType 0 bvtype])
-  |    AbsBasilIR.GlobalBVLVar (bident, bvtype) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtBVType 0 bvtype])
-
-
-and prtIntLVar (i:int) (e : AbsBasilIR.intLVar) : doc = match e with
-       AbsBasilIR.LocalIntLVar (bident, inttype) -> prPrec i 0 (concatD [render "var" ; prtBIdent 0 bident ; render ":" ; prtIntType 0 inttype])
-  |    AbsBasilIR.GlobalIntLVar (bident, inttype) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtIntType 0 inttype])
-
-
-and prtBoolLVar (i:int) (e : AbsBasilIR.boolLVar) : doc = match e with
-       AbsBasilIR.LocalBoolLVar (bident, booltype) -> prPrec i 0 (concatD [render "var" ; prtBIdent 0 bident ; render ":" ; prtBoolType 0 booltype])
-  |    AbsBasilIR.GlobalBoolLVar (bident, booltype) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtBoolType 0 booltype])
-
-
 and prtBlock (i:int) (e : AbsBasilIR.block) : doc = match e with
-       AbsBasilIR.B (bident, addrattr, statements, jump) -> prPrec i 0 (concatD [render "block" ; prtBIdent 0 bident ; prtAddrAttr 0 addrattr ; render "[" ; prtStatementListBNFC 0 statements ; prtJump 0 jump ; render "]"])
+       AbsBasilIR.B (bident, addrattr, beginlist, statements, jump, endlist) -> prPrec i 0 (concatD [render "block" ; prtBIdent 0 bident ; prtAddrAttr 0 addrattr ; prtBeginList 0 beginlist ; prtStatementListBNFC 0 statements ; prtJump 0 jump ; prtEndList 0 endlist])
 
 and prtBlockListBNFC i es : doc = match (i, es) with
     (_,[]) -> (concatD [])
@@ -224,17 +220,17 @@ and prtPExit (i:int) (e : AbsBasilIR.pExit) : doc = match e with
 
 
 and prtPAddress (i:int) (e : AbsBasilIR.pAddress) : doc = match e with
-       AbsBasilIR.AddrSome intlit -> prPrec i 0 (concatD [render "address" ; render "=" ; prtIntLit 0 intlit ; render ";"])
+       AbsBasilIR.AddrSome intval -> prPrec i 0 (concatD [render "address" ; render "=" ; prtIntVal 0 intval ; render ";"])
   |    AbsBasilIR.AddrNone  -> prPrec i 0 (concatD [])
 
 
 and prtInternalBlocks (i:int) (e : AbsBasilIR.internalBlocks) : doc = match e with
-       AbsBasilIR.BSome blocks -> prPrec i 0 (concatD [render "blocks" ; render "=" ; render "[" ; prtBlockListBNFC 0 blocks ; render "]" ; render ";"])
+       AbsBasilIR.BSome (beginlist, blocks, endlist) -> prPrec i 0 (concatD [render "blocks" ; render "=" ; prtBeginList 0 beginlist ; prtBlockListBNFC 0 blocks ; prtEndList 0 endlist ; render ";"])
   |    AbsBasilIR.BNone  -> prPrec i 0 (concatD [])
 
 
 and prtProcDef (i:int) (e : AbsBasilIR.procDef) : doc = match e with
-       AbsBasilIR.PD (str, paddress, pentry, pexit, internalblocks) -> prPrec i 0 (concatD [render "{" ; render "name" ; render "=" ; prtStr 0 str ; render ";" ; prtPAddress 0 paddress ; prtPEntry 0 pentry ; prtPExit 0 pexit ; prtInternalBlocks 0 internalblocks ; render "}"])
+       AbsBasilIR.PD (beginrec, str, paddress, pentry, pexit, internalblocks, endrec) -> prPrec i 0 (concatD [prtBeginRec 0 beginrec ; render "name" ; render "=" ; prtStr 0 str ; render ";" ; prtPAddress 0 paddress ; prtPEntry 0 pentry ; prtPExit 0 pexit ; prtInternalBlocks 0 internalblocks ; prtEndRec 0 endrec])
 
 
 and prtParams (i:int) (e : AbsBasilIR.params) : doc = match e with
@@ -245,56 +241,34 @@ and prtParamsListBNFC i es : doc = match (i, es) with
   | (_,[x]) -> (concatD [prtParams 0 x])
   | (_,x::xs) -> (concatD [prtParams 0 x ; render "," ; prtParamsListBNFC 0 xs])
 and prtExpr (i:int) (e : AbsBasilIR.expr) : doc = match e with
-       AbsBasilIR.BitvectorExpr bvexpr -> prPrec i 0 (concatD [prtBVExpr 0 bvexpr])
-  |    AbsBasilIR.LogicalExpr logexpr -> prPrec i 0 (concatD [prtLogExpr 0 logexpr])
-  |    AbsBasilIR.IntegerExpr intexpr -> prPrec i 0 (concatD [prtIntExpr 0 intexpr])
+       AbsBasilIR.RVar (bident, type_) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtTypeT 0 type_])
+  |    AbsBasilIR.BinaryExpr (binop, expr1, expr2) -> prPrec i 0 (concatD [prtBinOp 0 binop ; render "(" ; prtExpr 0 expr1 ; render "," ; prtExpr 0 expr2 ; render ")"])
+  |    AbsBasilIR.UnaryExpr (unop, expr) -> prPrec i 0 (concatD [prtUnOp 0 unop ; render "(" ; prtExpr 0 expr ; render ")"])
+  |    AbsBasilIR.ZeroExtend (intval, expr) -> prPrec i 0 (concatD [render "zero_extend" ; render "(" ; prtIntVal 0 intval ; render "," ; prtExpr 0 expr ; render ")"])
+  |    AbsBasilIR.SignExtend (intval, expr) -> prPrec i 0 (concatD [render "sign_extend" ; render "(" ; prtIntVal 0 intval ; render "," ; prtExpr 0 expr ; render ")"])
+  |    AbsBasilIR.Extract (intval1, intval2, expr) -> prPrec i 0 (concatD [render "extract" ; render "(" ; prtIntVal 0 intval1 ; render "," ; prtIntVal 0 intval2 ; render "," ; prtExpr 0 expr ; render ")"])
+  |    AbsBasilIR.Concat (expr1, expr2) -> prPrec i 0 (concatD [render "bvconcat" ; render "(" ; prtExpr 0 expr1 ; render "," ; prtExpr 0 expr2 ; render ")"])
+  |    AbsBasilIR.BVLiteral (intval, bvtype) -> prPrec i 0 (concatD [prtIntVal 0 intval ; render ":" ; prtBVType 0 bvtype])
+  |    AbsBasilIR.IntLiteral intval -> prPrec i 0 (concatD [prtIntVal 0 intval])
+  |    AbsBasilIR.TrueLiteral  -> prPrec i 0 (concatD [render "true"])
+  |    AbsBasilIR.FalseLiteral  -> prPrec i 0 (concatD [render "false"])
 
 and prtExprListBNFC i es : doc = match (i, es) with
     (_,[]) -> (concatD [])
   | (_,[x]) -> (concatD [prtExpr 0 x])
   | (_,x::xs) -> (concatD [prtExpr 0 x ; render "," ; prtExprListBNFC 0 xs])
-and prtBVExpr (i:int) (e : AbsBasilIR.bVExpr) : doc = match e with
-       AbsBasilIR.BVBinary (bvbinop, bvexpr1, bvexpr2) -> prPrec i 0 (concatD [prtBVBinOp 0 bvbinop ; render "(" ; prtBVExpr 0 bvexpr1 ; render "," ; prtBVExpr 0 bvexpr2 ; render ")"])
-  |    AbsBasilIR.BVUnary (bvunop, bvexpr) -> prPrec i 0 (concatD [prtBVUnOp 0 bvunop ; render "(" ; prtBVExpr 0 bvexpr ; render ")"])
-  |    AbsBasilIR.ZeroExtend (intlit, bvexpr) -> prPrec i 0 (concatD [render "zero_extend" ; render "(" ; prtIntLit 0 intlit ; render "," ; prtBVExpr 0 bvexpr ; render ")"])
-  |    AbsBasilIR.SignExtend (intlit, bvexpr) -> prPrec i 0 (concatD [render "sign_extend" ; render "(" ; prtIntLit 0 intlit ; render "," ; prtBVExpr 0 bvexpr ; render ")"])
-  |    AbsBasilIR.Extract (intlit1, intlit2, bvexpr) -> prPrec i 0 (concatD [render "extract" ; render "(" ; prtIntLit 0 intlit1 ; render "," ; prtIntLit 0 intlit2 ; render "," ; prtBVExpr 0 bvexpr ; render ")"])
-  |    AbsBasilIR.Concat (bvexpr1, bvexpr2) -> prPrec i 0 (concatD [render "bvconcat" ; render "(" ; prtBVExpr 0 bvexpr1 ; render "," ; prtBVExpr 0 bvexpr2 ; render ")"])
-  |    AbsBasilIR.BVLiteral (intlit, bvtype) -> prPrec i 0 (concatD [prtIntLit 0 intlit ; render ":" ; prtBVType 0 bvtype])
-  |    AbsBasilIR.RBVVar bvrvar -> prPrec i 0 (concatD [prtBVRVar 0 bvrvar])
+and prtBinOp (i:int) (e : AbsBasilIR.binOp) : doc = match e with
+       AbsBasilIR.BinOpBVBinOp bvbinop -> prPrec i 0 (concatD [prtBVBinOp 0 bvbinop])
+  |    AbsBasilIR.BinOpBVLogicalBinOp bvlogicalbinop -> prPrec i 0 (concatD [prtBVLogicalBinOp 0 bvlogicalbinop])
+  |    AbsBasilIR.BinOpBoolBinOp boolbinop -> prPrec i 0 (concatD [prtBoolBinOp 0 boolbinop])
+  |    AbsBasilIR.BinOpIntLogicalBinOp intlogicalbinop -> prPrec i 0 (concatD [prtIntLogicalBinOp 0 intlogicalbinop])
+  |    AbsBasilIR.BinOpIntBinOp intbinop -> prPrec i 0 (concatD [prtIntBinOp 0 intbinop])
 
 
-and prtIntExpr (i:int) (e : AbsBasilIR.intExpr) : doc = match e with
-       AbsBasilIR.IntLiteral intlit -> prPrec i 0 (concatD [prtIntLit 0 intlit])
-  |    AbsBasilIR.RIntVar intrvar -> prPrec i 0 (concatD [prtIntRVar 0 intrvar])
-  |    AbsBasilIR.IntBinary (intbinop, intexpr1, intexpr2) -> prPrec i 0 (concatD [prtIntBinOp 0 intbinop ; render "(" ; prtIntExpr 0 intexpr1 ; render "," ; prtIntExpr 0 intexpr2 ; render ")"])
-  |    AbsBasilIR.IntNeg intexpr -> prPrec i 0 (concatD [render "intneg" ; render "(" ; prtIntExpr 0 intexpr ; render ")"])
-
-
-and prtLogExpr (i:int) (e : AbsBasilIR.logExpr) : doc = match e with
-       AbsBasilIR.BVLogBinary (bvlogicalbinop, bvexpr1, bvexpr2) -> prPrec i 0 (concatD [prtBVLogicalBinOp 0 bvlogicalbinop ; render "(" ; prtBVExpr 0 bvexpr1 ; render "," ; prtBVExpr 0 bvexpr2 ; render ")"])
-  |    AbsBasilIR.RLogVar boolrvar -> prPrec i 0 (concatD [prtBoolRVar 0 boolrvar])
-  |    AbsBasilIR.BoolLit boolliteral -> prPrec i 0 (concatD [prtBoolLiteral 0 boolliteral])
-  |    AbsBasilIR.IntLogBinary (intlogicalbinop, intexpr1, intexpr2) -> prPrec i 0 (concatD [prtIntLogicalBinOp 0 intlogicalbinop ; render "(" ; prtIntExpr 0 intexpr1 ; render "," ; prtIntExpr 0 intexpr2 ; render ")"])
-  |    AbsBasilIR.BoolLogBinOp (boolbinop, logexpr1, logexpr2) -> prPrec i 0 (concatD [prtBoolBinOp 0 boolbinop ; render "(" ; prtLogExpr 0 logexpr1 ; render "," ; prtLogExpr 0 logexpr2 ; render ")"])
-  |    AbsBasilIR.BoolNot logexpr -> prPrec i 0 (concatD [render "boolnot" ; render "(" ; prtLogExpr 0 logexpr ; render ")"])
-
-
-and prtIntRVar (i:int) (e : AbsBasilIR.intRVar) : doc = match e with
-       AbsBasilIR.IRV (bident, inttype) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtIntType 0 inttype])
-
-
-and prtBVRVar (i:int) (e : AbsBasilIR.bVRVar) : doc = match e with
-       AbsBasilIR.BVRV (bident, bvtype) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtBVType 0 bvtype])
-
-
-and prtBoolRVar (i:int) (e : AbsBasilIR.boolRVar) : doc = match e with
-       AbsBasilIR.BRV (bident, booltype) -> prPrec i 0 (concatD [prtBIdent 0 bident ; render ":" ; prtBoolType 0 booltype])
-
-
-and prtBoolLiteral (i:int) (e : AbsBasilIR.boolLiteral) : doc = match e with
-       AbsBasilIR.BoolLiteral_true  -> prPrec i 0 (concatD [render "true"])
-  |    AbsBasilIR.BoolLiteral_false  -> prPrec i 0 (concatD [render "false"])
+and prtUnOp (i:int) (e : AbsBasilIR.unOp) : doc = match e with
+       AbsBasilIR.UnOpBVUnOp bvunop -> prPrec i 0 (concatD [prtBVUnOp 0 bvunop])
+  |    AbsBasilIR.UnOp_boolnot  -> prPrec i 0 (concatD [render "boolnot"])
+  |    AbsBasilIR.UnOp_intneg  -> prPrec i 0 (concatD [render "intneg"])
 
 
 and prtBVUnOp (i:int) (e : AbsBasilIR.bVUnOp) : doc = match e with
@@ -311,6 +285,7 @@ and prtBVBinOp (i:int) (e : AbsBasilIR.bVBinOp) : doc = match e with
   |    AbsBasilIR.BVBinOp_bvurem  -> prPrec i 0 (concatD [render "bvurem"])
   |    AbsBasilIR.BVBinOp_bvshl  -> prPrec i 0 (concatD [render "bvshl"])
   |    AbsBasilIR.BVBinOp_bvlshr  -> prPrec i 0 (concatD [render "bvlshr"])
+  |    AbsBasilIR.BVBinOp_bvult  -> prPrec i 0 (concatD [render "bvult"])
   |    AbsBasilIR.BVBinOp_bvnand  -> prPrec i 0 (concatD [render "bvnand"])
   |    AbsBasilIR.BVBinOp_bvnor  -> prPrec i 0 (concatD [render "bvnor"])
   |    AbsBasilIR.BVBinOp_bvxor  -> prPrec i 0 (concatD [render "bvxor"])
@@ -333,7 +308,6 @@ and prtBVLogicalBinOp (i:int) (e : AbsBasilIR.bVLogicalBinOp) : doc = match e wi
   |    AbsBasilIR.BVLogicalBinOp_bvsge  -> prPrec i 0 (concatD [render "bvsge"])
   |    AbsBasilIR.BVLogicalBinOp_bveq  -> prPrec i 0 (concatD [render "bveq"])
   |    AbsBasilIR.BVLogicalBinOp_bvneq  -> prPrec i 0 (concatD [render "bvneq"])
-  |    AbsBasilIR.BVLogicalBinOp_bvult  -> prPrec i 0 (concatD [render "bvult"])
 
 
 and prtIntBinOp (i:int) (e : AbsBasilIR.intBinOp) : doc = match e with
