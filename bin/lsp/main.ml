@@ -31,59 +31,72 @@ type doc_ast =
 
 type state_after_processing = {
   linebreaks : linebreaks;
-  ast : doc_ast;
-  procs : BasilAST.BasilAST.proc list;
-  graphs : (unit -> Cfg.procedure_rec) StringMap.t;
+  ast : doc_ast Lazy.t;
+  tokens : SemanticTokensProcessor.t Lazy.t;
+  procs : BasilAST.BasilAST.proc list Lazy.t;
+  graphs : (unit -> Cfg.procedure_rec) StringMap.t Lazy.t;
 }
 
-let process (s : string) : state_after_processing =
+let process nb (s : string) : state_after_processing =
   let lexbuf = Lexing.from_string s in
   let linebreaks = linebreaks s in
+  let tokens =
+    lazy (SemanticTokensProcessor.lex_tokens_of_string linebreaks s)
+  in
   try
-    let prog = ParBasilIR.pModuleT LexBasilIR.token lexbuf in
-    let syms = Processor.process_cast linebreaks prog in
-    let tokens = SemanticTokensProcessor.lex_tokens_of_string linebreaks s in
+    let prog = lazy (ParBasilIR.pModuleT LexBasilIR.token lexbuf) in
     let syms =
-      {
-        syms with
-        all_tokens =
-          TokenMap.union (fun i a b -> Some a) syms.all_tokens tokens;
-      }
+      lazy
+        (let is = Processor.process_cast linebreaks (Lazy.force prog) in
+         let tokens = Lazy.force tokens in
+         {
+           Processor.empty with
+           all_tokens =
+             TokenMap.union (fun i a b -> Some a) is.all_tokens tokens;
+         })
     in
     let procs =
-      try Ast_loader.ast_of_concrete_ast prog
-      with exn ->
-        let e = Printexc.to_string exn in
-        log (Printf.sprintf "%s:\n" e);
-        Option.iter Printexc.print_backtrace oc;
-        []
+      lazy
+        (try Ast_loader.ast_of_concrete_ast (Lazy.force prog)
+         with exn ->
+           let e = Printexc.to_string exn in
+           log (Printf.sprintf "%s:\n" e);
+           Option.iter Printexc.print_backtrace oc;
+           [])
     in
     let graphs =
-      List.map
-        (fun (proc : BasilAST.BasilAST.proc) ->
-          (proc.label, fun () -> Cfg.graph_of_proc proc))
-        procs
-      |> StringMap.of_list
+      lazy
+        (List.map
+           (fun (proc : BasilAST.BasilAST.proc) ->
+             (proc.label, fun () -> Cfg.graph_of_proc proc))
+           (Lazy.force procs)
+        |> StringMap.of_list)
     in
+    let ast = lazy (Ast (Lazy.force prog, Lazy.force syms)) in
     (*Processor.print_syms syms; *)
-    { linebreaks; ast = Ast (prog, syms); procs; graphs }
+    { linebreaks; tokens; ast; procs; graphs }
   with ParBasilIR.Error ->
     let start_pos = Lexing.lexeme_start_p lexbuf
     and end_pos = Lexing.lexeme_end_p lexbuf in
+    let e = SyntaxError (lexeme lexbuf, start_pos, end_pos) in
+    nb#send_diagnostic
+      [
+        Linol_lsp.Types.Diagnostic.create
+          ~message:(`String ("Syntax error: '" ^ lexeme lexbuf ^ "'"))
+          ~range:(range_of_position linebreaks start_pos end_pos)
+          ~severity:Linol_lsp.Types.DiagnosticSeverity.Error ();
+      ];
     {
       linebreaks;
-      ast = SyntaxError (lexeme lexbuf, start_pos, end_pos);
-      procs = [];
-      graphs = StringMap.empty;
+      ast = lazy e;
+      tokens;
+      procs = lazy [];
+      graphs = lazy StringMap.empty;
     }
-
-let process_some_input_file (_file_contents : string) :
-    state_after_processing =
-  process _file_contents
 
 let diagnostics (_state : state_after_processing) :
     Linol_lsp.Types.Diagnostic.t list =
-  match _state.ast with
+  match Lazy.force _state.ast with
   | Ast _ -> []
   | SyntaxError (l, p1, p2) ->
       [
@@ -118,7 +131,7 @@ class lsp_server =
 
     method private _on_doc ~(notify_back : Linol_lwt.Jsonrpc2.notify_back)
         (uri : Linol_lsp.Types.DocumentUri.t) (contents : string) =
-      let new_state = process_some_input_file contents in
+      let new_state = process notify_back contents in
       Hashtbl.replace buffers uri new_state;
       let diags = diagnostics new_state in
       notify_back#send_diagnostic diags
@@ -148,42 +161,18 @@ class lsp_server =
       | _ -> None)
       |> Option.map (fun (uri, proc_label) ->
              let state = Hashtbl.find buffers uri in
-             let pg = StringMap.find proc_label state.graphs in
+             let pg = StringMap.find proc_label (Lazy.force state.graphs) in
              let g = pg () in
              Cfg.display_with_viewer g)
       |> ignore;
       Lwt.return (`String "ok")
 
-    method! on_req_code_lens ~notify_back ~id ~uri ~workDoneToken
-        ~partialResultToken ds =
-      let state = Hashtbl.find buffers uri in
-      let p =
-        state.procs
-        |> List.map (fun (p : BasilAST.BasilAST.proc) ->
-               let b, e = p.label_lexical_range |> Option.get in
-               let range =
-                 token_of_char_range state.linebreaks b e |> Token.to_range
-               in
-               let command : Linol_lsp.Types.Command.t =
-                 {
-                   arguments =
-                     Some [ Linol_lsp.Uri0.yojson_of_t uri; `String p.label ];
-                   command = "show_cfg";
-                   title = "Show CFG";
-                 }
-               in
-               let codelens =
-                 Linol_lsp.Types.CodeLens.create ~command ~range ()
-               in
-               codelens)
-      in
-      Lwt.return p
 
     (* `Location of Location.t list *)
     method on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken
         ~partialResultToken d : Linol_lwt.Locations.t option Lwt.t =
       log "req_definition ";
-      (match (Hashtbl.find buffers d.uri).ast with
+      (match Lazy.force (Hashtbl.find buffers d.uri).ast with
       | Ast (p, syms) ->
           log
             ("get definition : " ^ string_of_int pos.line ^ " "
@@ -203,7 +192,7 @@ class lsp_server =
         ~partialResultToken e =
       log "req syms";
       let r =
-        (match (Hashtbl.find buffers uri).ast with
+        (match Lazy.force (Hashtbl.find buffers uri).ast with
         | Ast (p, syms) -> Some syms
         | _ -> None)
         |> Option.map (fun s -> Processor.get_syms s)
@@ -241,7 +230,9 @@ class lsp_server =
             in
             let end_range : Token.t = (LineCol.of_position range.end_, -1) in
             let m =
-              (match (Hashtbl.find buffers textDocument.uri).ast with
+              (match
+                 Lazy.force (Hashtbl.find buffers textDocument.uri).ast
+               with
               | Ast (p, syms) -> Some syms.all_tokens
               | _ -> None)
               |> Option.map (fun m ->
@@ -255,11 +246,9 @@ class lsp_server =
         | Linol_lsp.Client_request.SemanticTokensFull
             { partialResultToken; textDocument; workDoneToken } ->
             let uri = textDocument.uri in
-            (match (Hashtbl.find buffers uri).ast with
-            | Ast (p, syms) -> Some syms
-            | _ -> None)
-            |> Option.map Processor.to_semantic_highlight_data
-            |> fun i -> Lwt.return i
+            Lwt.return
+              (Some (SemanticTokensProcessor.to_semantic_tokens_full
+                 (Lazy.force (Hashtbl.find buffers uri).tokens)))
         | _ -> Lwt.fail_with "TODO: handle this request"
   end
 

@@ -1,5 +1,7 @@
 open BasilIR
 open Basillang
+open Basillsp.Process_doc
+open Basillsp.Semantic_tokens
 
 let () = Printexc.record_backtrace true
 
@@ -22,27 +24,36 @@ let output_graph (s : BasilAST.BasilAST.proc list) =
     gs;
   close_out f
 
+let pcount l c =
+  let t = Mtime_clock.count c in
+  Format.printf "delta, %s, %a\n" l Mtime.Span.pp t;
+  Format.print_flush ();
+  Mtime_clock.counter ()
+
 let process (s : string) =
+  let c = Mtime_clock.counter () in
+  let linebreaks = Basillsp.Tokens.linebreaks s in
+  let c = pcount "Linebreaks" c in
+  let _ = SemanticTokensProcessor.lex_tokens_of_string linebreaks s in
+  let _ = pcount "Simple Lex" c in
   let lexbuf = Lexing.from_string s in
   let prog = ParBasilIR.pModuleT LexBasilIR.token lexbuf in
-  let procs = Ast_loader.ast_of_concrete_ast prog in
-  let oc = open_out "show" in
-  List.map (fun p -> BasilAST.BasilAST.show_proc p) procs
-  |> List.iter (fun s -> output_string oc s);
-  output_graph procs
+  let c = pcount "Initial parse" c in
+  let _ = Processor.process_cast linebreaks prog in
+  let c = pcount "Process AST" c in
+  let _ = Ast_loader.ast_of_concrete_ast prog in
+  let _ = pcount "Load ast" c in
+  ()
 
 let read_file f =
   let ic = open_in f in
-  let res = ref "" in
-  let rec read (c : in_channel) : string =
-    try
-      res := !res ^ input_line c ^ "\n";
-      read c
-    with End_of_file -> !res
-  in
-  read ic
+  let res = In_channel.input_all ic in
+  res
 
 let () =
+  Printf.printf "hello\n";
+  let c = Mtime_clock.counter () in
   let f = Array.get Sys.argv 1 in
   let i = read_file f in
+  let _ = pcount "Read file" c in
   process i

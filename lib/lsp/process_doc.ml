@@ -33,6 +33,39 @@ module Processor = struct
     all_tokens : SemanticTokensProcessor.t;
   }
 
+  let empty =
+    {
+      proc_defs = StringMap.empty;
+      proc_children = StringMap.empty;
+      block_defs = StringMap.empty;
+      proc_refs = TokenMap.empty;
+      block_refs = TokenMap.empty;
+      all_tokens = SemanticTokensProcessor.empty;
+    }
+
+  let merge_left_map m a b =
+    m
+      (fun i a b ->
+        match (a, b) with
+        | Some a, Some b -> Some a
+        | Some a, None -> Some a
+        | None, Some a -> Some a
+        | None, None -> None)
+      a b
+
+  let merge_left = merge_left_map StringMap.merge
+  let merge_left_tok = merge_left_map TokenMap.merge
+
+  let merge a b =
+    {
+      proc_defs = merge_left a.proc_defs b.proc_defs;
+      proc_children = merge_left_map StringMap.merge a.proc_children b.proc_children;
+      block_defs = merge_left a.block_defs b.block_defs;
+      proc_refs = merge_left_tok a.proc_refs b.proc_refs;
+      block_refs = merge_left_tok a.block_refs b.block_refs;
+      all_tokens = merge_left_map TokenMap.merge a.all_tokens b.all_tokens;
+    }
+
   let semantic_tokens_from_symbs (s : symbs) =
     SemanticTokensProcessor.empty
     |> SemanticTokensProcessor.add (StringMap.to_seq s.proc_defs)
