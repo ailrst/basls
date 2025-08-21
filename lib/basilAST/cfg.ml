@@ -143,12 +143,12 @@ module Dot = Graph.Graphviz.Dot (struct
   include G
   include Graph.Pack
 
-  let addind ind = if ind <= 4  then 4 else 2
+  let addind ind = if ind <= 4 then 4 else 2
 
-  let safe_label s =
+  let safe_label (s : string) =
     let wrap = 100 in
     let slack = 30 in
-    let wrap_p = [ ';'; ')'; '(' ;' ' ] in
+    let wrap_p = [ ';'; ')'; '('; ' ' ] in
     "\\l"
     ^ (String.to_list s
       |> List.fold_left_map
@@ -161,7 +161,7 @@ module Dot = Graph.Graphviz.Dot (struct
                     && List.find_opt (function y -> Char.equal y c) wrap_p
                        |> Option.is_some ->
                  let ind = addind ind in
-                 ((0, ind), String.of_char c ^ "\\l" ^ String.make ind ' ' )
+                 ((0, ind), String.of_char c ^ "\\l" ^ String.make ind ' ')
              | c when l >= wrap ->
                  let ind = addind ind in
                  ((0, ind), "\\l" ^ String.make ind ' ' ^ String.of_char c)

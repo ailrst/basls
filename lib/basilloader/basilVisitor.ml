@@ -158,6 +158,9 @@ class virtual basilTreeVisitor (vis : #basilVisitor) =
         match e with
         | Expr_Global rvar -> e
         | Expr_Local rvar -> e
+        | Expr_Assoc (op, rest) ->
+            let nrest = mapNoCopy self#visit_expr rest in
+            if nrest <> rest then Expr_Assoc (op, nrest) else e
         | Expr_Binary (binOp, l, r) ->
             let nl = self#visit_expr l in
             let nr = self#visit_expr r in

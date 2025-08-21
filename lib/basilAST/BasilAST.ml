@@ -157,6 +157,7 @@ module BasilAST = struct
   (** {2 Expression tree} *)
   type expr_node =
     | RVar of ident * btype * int
+    | AssocExpr of binOp * expr list
     | BinaryExpr of binOp * expr * expr
     | UnaryExpr of unOp * expr
     | ZeroExtend of int * expr
@@ -183,6 +184,7 @@ module BasilAST = struct
   let rec expr_type e =
     match expr_view e with
     | RVar (_, t, _) -> t
+    | AssocExpr _ -> Boolean
     | BinaryExpr (o, l, r) when binop_is_int o -> Integer
     | BinaryExpr (o, l, r) when binop_is_pred o -> Boolean
     | BinaryExpr (o, l, r) when binop_is_bv o -> expr_type l
@@ -249,6 +251,8 @@ module BasilAST = struct
 
     let hash (e1 : t) : int =
       match e1 with
+      | AssocExpr (bop, es) ->
+          combinel (Hashtbl.hash bop) (List.map (fun i -> i.tag) es)
       | BinaryExpr (bop, e1, e2) -> combine2 (Hashtbl.hash bop) e1.tag e2.tag
       | UnaryExpr (uop, e1) -> combine e1.tag (Hashtbl.hash uop)
       | ZeroExtend (i, e) -> combine e.tag (Hashtbl.hash i)
@@ -279,6 +283,9 @@ module BasilAST = struct
     | RVar (i, t, ind) ->
         if ind <> 0 then Printf.sprintf "%s_%d" (show_ident i) ind
         else show_ident i
+    | AssocExpr (op, es) ->
+        Printf.sprintf "%s(%s)" (show_binOp op)
+          (List.map show_expr es |> String.concat ", ")
     | BinaryExpr (op, e1, e2) ->
         Printf.sprintf "%s(%s, %s)" (show_binOp op) (show_expr e1)
           (show_expr e2)
@@ -335,6 +342,7 @@ module BasilAST = struct
 
   (** {2 Smart constructors for hash-consed expressions} *)
 
+  let assocexp ~op ls = cons (AssocExpr (op, ls))
   let binexp ~op l r = cons (BinaryExpr (op, l, r))
   let unexp ~op arg = cons (UnaryExpr (op, arg))
   let zero_extend ~n_prefix_bits arg = cons (ZeroExtend (n_prefix_bits, arg))

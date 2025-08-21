@@ -141,6 +141,7 @@ and expr =
  | Expr_Old of expr
  | Expr_FunctionOp of globalIdent * expr list
  | Expr_Binary of binOp * expr * expr
+ | Expr_Assoc of boolBinOp * expr list
  | Expr_Unary of unOp * expr
  | Expr_ZeroExtend of intVal * expr
  | Expr_SignExtend of intVal * expr
