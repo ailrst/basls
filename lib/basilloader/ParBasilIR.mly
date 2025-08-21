@@ -468,6 +468,7 @@ expr : value { Expr_Literal $1 }
   | KW_old SYMB5 expr SYMB6 { Expr_Old $3 }
   | globalIdent SYMB5 expr_list SYMB6 { Expr_FunctionOp ($1, $3) }
   | binOp SYMB5 expr SYMB2 expr SYMB6 { Expr_Binary ($1, $3, $5) }
+  | boolBinOp SYMB5 expr_list SYMB6 { Expr_Assoc ($1, $3) }
   | unOp SYMB5 expr SYMB6 { Expr_Unary ($1, $3) }
   | KW_zero_extend SYMB5 intVal SYMB2 expr SYMB6 { Expr_ZeroExtend ($3, $5) }
   | KW_sign_extend SYMB5 intVal SYMB2 expr SYMB6 { Expr_SignExtend ($3, $5) }

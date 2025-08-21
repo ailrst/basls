@@ -26,21 +26,15 @@ let process (s : string) =
   let lexbuf = Lexing.from_string s in
   let prog = ParBasilIR.pModuleT LexBasilIR.token lexbuf in
   let procs = Ast_loader.ast_of_concrete_ast prog in
-  let oc = open_out "show" in
-  List.map (fun p -> BasilAST.BasilAST.show_proc p) procs
-  |> List.iter (fun s -> output_string oc s);
-  output_graph procs
+  ()
+(* let oc = open_out "show" in List.map (fun p -> BasilAST.BasilAST.show_proc
+   p) procs |> List.iter (fun s -> output_string oc s); output_graph procs*)
 
 let read_file f =
   let ic = open_in f in
-  let res = ref "" in
-  let rec read (c : in_channel) : string =
-    try
-      res := !res ^ input_line c ^ "\n";
-      read c
-    with End_of_file -> !res
-  in
-  read ic
+  let s = really_input_string ic (in_channel_length ic) in
+  close_in ic;
+  s
 
 let () =
   let f = Array.get Sys.argv 1 in

@@ -104,27 +104,30 @@ class virtual basilTreeVisitor (vis : #basilVisitor) =
       let next _ e =
         match expr_view e with
         | RVar (bIdent, typeT, ind) -> e
+        | AssocExpr (binOp, es) ->
+            let nes = mapNoCopy self#visit_expr es in
+            if nes != es then assocexp ~op:binOp es else e
         | BinaryExpr (binOp, l, r) ->
             let nl = self#visit_expr l in
             let nr = self#visit_expr r in
-            if nl <> l || nr <> r then binexp ~op:binOp nl nr else e
+            if nl != l || nr != r then binexp ~op:binOp nl nr else e
         | UnaryExpr (unOp, l) ->
             let nl = self#visit_expr l in
-            if nl <> l then unexp ~op:unOp l else e
+            if nl != l then unexp ~op:unOp l else e
         | ZeroExtend (intVal, expr) ->
             let nl = self#visit_expr expr in
-            if nl <> expr then zero_extend ~n_prefix_bits:intVal expr else e
+            if nl != expr then zero_extend ~n_prefix_bits:intVal expr else e
         | SignExtend (intVal, expr) ->
             let nl = self#visit_expr expr in
-            if nl <> expr then sign_extend ~n_prefix_bits:intVal expr else e
+            if nl != expr then sign_extend ~n_prefix_bits:intVal expr else e
         | Extract (upper, lower, expr) ->
             let nl = self#visit_expr expr in
-            if nl <> expr then bvextract ~hi_incl:upper ~lo_excl:lower expr
+            if nl != expr then bvextract ~hi_incl:upper ~lo_excl:lower expr
             else e
         | Concat (l, r) ->
             let nl = self#visit_expr l in
             let nr = self#visit_expr r in
-            if nl <> l || nr <> r then bvconcat nl nr else e
+            if nl != l || nr != r then bvconcat nl nr else e
         | BVConst (intVal, bVType) -> e
         | IntConst intVal -> e
         | BoolConst true -> e

@@ -160,6 +160,7 @@ Expr_FunctionOp . Expr       ::= GlobalIdent "(" [Expr] ")";
 
 rules BinOp ::= BVBinOp | BVLogicalBinOp | BoolBinOp | IntLogicalBinOp | IntBinOp | EqOp ;
 Expr_Binary . Expr       ::= BinOp "(" Expr "," Expr ")" ;
+Expr_Assoc . Expr       ::= BoolBinOp "(" [Expr] ")" ;
 
 rules UnOp ::= BVUnOp | "boolnot" | "intneg" | "booltobv1";
 Expr_Unary . Expr       ::= UnOp "(" Expr ")" ;

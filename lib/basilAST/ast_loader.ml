@@ -196,6 +196,8 @@ module BasilASTLoader = struct
         rvar (unsafe_unsigil (`Global g)) ~typ:(transType type')
     | Expr_Local (LocalVar1 (g, type')) ->
         rvar (unsafe_unsigil (`Local g)) ~typ:(transType type')
+    | Expr_Assoc (binop, rs) ->
+        assocexp ~op:(transBoolBinOp binop) (List.map transExpr rs)
     | Expr_Binary (binop, expr0, expr) ->
         binexp ~op:(transBinOp binop) (transExpr expr0) (transExpr expr)
     | Expr_Unary (unop, expr) -> unexp ~op:(transUnOp unop) (transExpr expr)
